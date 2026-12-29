@@ -1577,6 +1577,64 @@ html.light-mode .stat-card{background:var(--s2);border-color:var(--border)}
 var SB_URL = 'https://unbvutpxilsszdwtcuvq.supabase.co';
 var SB_KEY = 'sb_publishable_svGnaOsBazxcphzdKLqhtw_QqW5xK4U';
 
+// ── Inicio de sesión (Supabase Auth) ──
+(function(){
+  var K='cl_sesion', fetchReal=window.fetch.bind(window), renovando=null, esperando=null;
+  var leer=function(){ try{return JSON.parse(localStorage.getItem(K));}catch(e){return null;} };
+  var guardar=function(s){ s.vence=Date.now()+(s.expires_in-60)*1000; localStorage.setItem(K,JSON.stringify({access_token:s.access_token,refresh_token:s.refresh_token,vence:s.vence,email:s.user&&s.user.email})); };
+  function auth(tipo,body){
+    return fetchReal(SB_URL+'/auth/v1/token?grant_type='+tipo,{method:'POST',headers:{'apikey':SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  }
+  function pedirLogin(){
+    if(esperando) return esperando;
+    esperando=new Promise(function(ok){
+      var d=document.createElement('div');
+      d.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#111418;display:flex;align-items:center;justify-content:center;padding:20px';
+      d.innerHTML='<form style="width:100%;max-width:320px;color:#fff;font-family:system-ui,sans-serif"><h2>Casa Leo</h2>'+
+        '<input type="text" placeholder="Usuario" autocomplete="username" autocapitalize="none" required style="width:100%;box-sizing:border-box;padding:12px;margin-bottom:8px;font-size:16px">'+
+        '<input type="password" placeholder="Contraseña" autocomplete="current-password" required style="width:100%;box-sizing:border-box;padding:12px;margin-bottom:8px;font-size:16px">'+
+        '<button style="width:100%;padding:12px;font-size:16px;background:#f97316;color:#111;border:0;cursor:pointer">Ingresar</button><p></p></form>';
+      document.body.appendChild(d);
+      var f=d.querySelector('form'), i=f.querySelectorAll('input'), p=f.querySelector('p');
+      f.onsubmit=async function(e){
+        e.preventDefault(); p.textContent='Ingresando…';
+        try{
+          var r=await auth('password',{email:(function(u){return u.indexOf('@')>-1?u:u+'@casaleo.app';})(i[0].value.trim().toLowerCase()),password:i[1].value});
+          if(!r.ok){ p.textContent='Usuario o contraseña incorrectos.'; return; }
+          guardar(await r.json()); d.remove(); esperando=null; mostrarUsuario(); ok();
+        }catch(x){ p.textContent='Sin conexión. Probá de nuevo.'; }
+      };
+    });
+    return esperando;
+  }
+  async function token(){
+    var s=leer();
+    if(!s){ await pedirLogin(); return leer().access_token; }
+    if(Date.now()<s.vence) return s.access_token;
+    if(!renovando) renovando=(async function(){
+      var r=await auth('refresh_token',{refresh_token:s.refresh_token});
+      if(r.ok) guardar(await r.json());
+      else if(r.status<500 && r.status!==429) localStorage.removeItem(K);
+    })().finally(function(){ renovando=null; });
+    await renovando;
+    return token();
+  }
+  function mostrarUsuario(){
+    var s=leer(), n=document.querySelector('.user-name'), rol=document.querySelector('.user-role');
+    if(!s||!n) return;
+    n.textContent=(s.email||'').split('@')[0];
+    rol.textContent='Cerrar sesión'; rol.style.cursor='pointer';
+    rol.onclick=function(){ localStorage.removeItem(K); location.reload(); };
+  }
+  window.fetch=async function(url,op){
+    if(typeof url==='string' && url.indexOf(SB_URL)===0 && url.indexOf('/auth/')===-1){
+      op=Object.assign({},op); op.headers=Object.assign({},op.headers,{'Authorization':'Bearer '+(await token())});
+    }
+    return fetchReal(url,op);
+  };
+  if(leer()) mostrarUsuario(); else pedirLogin();
+})();
+
 var HEADERS = {
   'Content-Type': 'application/json',
   'apikey': SB_KEY,
