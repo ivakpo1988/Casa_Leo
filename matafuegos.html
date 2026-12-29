@@ -61,11 +61,11 @@ $("f").onsubmit=async e=>{
     const d={};["nombre","telefono","pedido","equipo","peso","serie","entrega","direccion"].forEach(k=>d[k]=$(k).value);
     d.foto=await achicar($("foto").files[0]);
     const r=await fetch(URL_FUNCION,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});
-    if(!r.ok)throw 0;
+    if(!r.ok)throw new Error("error "+r.status+" "+(await r.text()).slice(0,150));
     $("st").textContent="Pedido recibido. Si tenés otro equipo, cambiá los datos y la foto y envialo.";
     $("wa").href="https://wa.me/5492234545967?text="+encodeURIComponent("Hola Casa Leo, soy "+d.nombre+". Cargué un pedido de "+d.pedido.toLowerCase()+" ("+d.equipo+").");
     $("wa").hidden=false;$("serie").value="";$("foto").value="";
-  }catch(x){$("st").textContent="No se pudo enviar. Revisá la conexión y probá de nuevo.";}
+  }catch(x){$("st").textContent="No se pudo enviar ("+x.message+").";}
   $("b").disabled=false;
 };
 </script>
